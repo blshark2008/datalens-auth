@@ -3,6 +3,11 @@ import {createUserController} from './create-user';
 import {deleteUserController} from './delete-user';
 import {getUserProfileController} from './get-user-profile';
 import {removeUsersRolesController} from './remove-users-roles';
+import {
+    disableUserTwoFactorController,
+    enableUserTwoFactorController,
+    getUserTwoFactorStatusController,
+} from './two-factor';
 import {updateUserPasswordController} from './update-user-password';
 import {updateUserProfileController} from './update-user-profile';
 import {updateUsersRolesController} from './update-users-roles';
@@ -16,4 +21,7 @@ export default {
     updateUserPasswordController,
     updateUserProfileController,
     updateUsersRolesController,
+    getUserTwoFactorStatusController,
+    enableUserTwoFactorController,
+    disableUserTwoFactorController,
 };

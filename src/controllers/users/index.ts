@@ -2,6 +2,11 @@ import {fetchUsersListController} from './fetch-users-list';
 import {getUserProfileController} from './get-user-profile';
 import {getUsersByIdsController} from './get-users-by-ids';
 import {getUsersListController} from './get-users-list';
+import {
+    disableTwoFactorController,
+    enableTwoFactorController,
+    getTwoFactorStatusController,
+} from './two-factor';
 import {updateUserPasswordController} from './update-user-password';
 import {updateUserProfileController} from './update-user-profile';
 
@@ -12,4 +17,7 @@ export default {
     getUsersByIdsController,
     updateUserPasswordController,
     updateUserProfileController,
+    getTwoFactorStatusController,
+    enableTwoFactorController,
+    disableTwoFactorController,
 };

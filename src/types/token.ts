@@ -32,3 +32,11 @@ export interface RefreshTokenPayload {
     userId: StringId;
     sessionId: StringId;
 }
+
+export interface TwoFactorTokenClaims {
+    userId: StringId;
+}
+
+export type TwoFactorTokenPayload = TwoFactorTokenClaims;
+
+export type VerifiedTwoFactorTokenPayload = ExpirableTokenPayload & TwoFactorTokenClaims;

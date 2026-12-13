@@ -196,6 +196,56 @@ export const prepareErrorResponse = (error: AppError | DBError) => {
             };
         }
 
+        case AUTH_ERROR.TWO_FACTOR_REQUIRED: {
+            return {
+                code: 401,
+                response: {
+                    code,
+                    message: 'Two-factor authentication required',
+                },
+            };
+        }
+
+        case AUTH_ERROR.TWO_FACTOR_INVALID_TOKEN: {
+            return {
+                code: 401,
+                response: {
+                    code,
+                    message: 'Invalid two-factor token',
+                },
+            };
+        }
+
+        case AUTH_ERROR.TWO_FACTOR_INVALID_CODE: {
+            return {
+                code: 401,
+                response: {
+                    code,
+                    message: 'Invalid two-factor authentication code',
+                },
+            };
+        }
+
+        case AUTH_ERROR.TWO_FACTOR_NOT_CONFIGURED: {
+            return {
+                code: 400,
+                response: {
+                    code,
+                    message: 'Two-factor authentication is not configured',
+                },
+            };
+        }
+
+        case AUTH_ERROR.TWO_FACTOR_SETUP_NOT_STARTED: {
+            return {
+                code: 400,
+                response: {
+                    code,
+                    message: 'Two-factor authentication setup is not started',
+                },
+            };
+        }
+
         default:
             return {
                 code: 500,

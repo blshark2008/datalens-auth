@@ -6,8 +6,10 @@ import {startSession} from '../components/jwt-auth';
 import {USER_AGENT_HEADER} from '../constants/header';
 import {UserModel, UserModelColumn} from '../db/models/user';
 import {getReplica} from '../db/utils/db';
+import type {PlatformAppConfig} from '../types/nodekit';
 import type {PlatformAuthorizedUser} from '../types/user';
 
+import {LDAP_STRATEGY_NAME, makeLdapStrategy} from './ldap';
 import {comparePasswords} from './passwords';
 import {makeParser, z} from './zod';
 
@@ -18,7 +20,7 @@ const parseRequest = makeParser(
     }),
 );
 
-export const initPassport = () => {
+export const initPassport = (config: PlatformAppConfig) => {
     passport.serializeUser((user, cb) => {
         process.nextTick(() => {
             cb(null, {
@@ -38,6 +40,7 @@ export const initPassport = () => {
     const usernameField = 'login';
 
     passport.use(
+        'local',
         new LocalStrategy(
             {usernameField, passReqToCallback: true},
             async (req, username, password, done) => {
@@ -45,7 +48,12 @@ export const initPassport = () => {
                     const parsedRequest = await parseRequest({login: username, password});
 
                     const user = await UserModel.query(getReplica())
-                        .select([UserModelColumn.UserId, UserModelColumn.Password])
+                        .select([
+                            UserModelColumn.UserId,
+                            UserModelColumn.Password,
+                            UserModelColumn.TwoFactorEnabled,
+                            UserModelColumn.TwoFactorSecret,
+                        ])
                         .where({
                             [UserModelColumn.Login]: parsedRequest.login,
                             [UserModelColumn.IdpType]: null,
@@ -67,6 +75,19 @@ export const initPassport = () => {
                     });
 
                     if (authResult) {
+                        // Если у пользователя включён и настроен второй фактор —
+                        // не выдаём токены, а переводим вход в стадию 2FA.
+                        // Второй фактор требуется, если 2FA включена. Если секрет ещё не настроен —
+                        // вход переходит в режим привязки приложения-аутентификатора.
+                        if (config.twoFactorEnabled && Boolean(user.twoFactorEnabled)) {
+                            done(null, {
+                                userId: user.userId,
+                                twoFactorRequired: true,
+                                twoFactorConfigured: Boolean(user.twoFactorSecret),
+                            } as unknown as PlatformAuthorizedUser);
+                            return;
+                        }
+
                         const {accessToken, refreshToken} = await startSession(
                             {ctx: req.ctx},
                             {
@@ -92,4 +113,8 @@ export const initPassport = () => {
             },
         ),
     );
+
+    if (config.ldap.enabled) {
+        passport.use(LDAP_STRATEGY_NAME, makeLdapStrategy(config.ldap));
+    }
 };

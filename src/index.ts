@@ -17,6 +17,7 @@ import {setRegistryToContext} from './components/app-context';
 import {isEnabledFeature} from './components/features';
 import {objectKeys} from './utils/utility-types';
 import {initPassport} from './components/passport';
+import type {PlatformAppConfig} from './types/nodekit';
 import {initSwagger, registerApiRoute} from './components/api-docs';
 
 setRegistryToContext(nodekit, registry);
@@ -54,7 +55,7 @@ objectKeys(extendedRoutes).forEach((key) => {
 const app = new ExpressKit(nodekit, routes);
 registry.setupApp(app);
 
-initPassport();
+initPassport(nodekit.config as PlatformAppConfig);
 
 if (nodekit.config.swaggerEnabled) {
     initSwagger(app);

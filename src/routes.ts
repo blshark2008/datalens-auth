@@ -4,6 +4,7 @@ import type {NodeKit} from '@gravity-ui/nodekit';
 import passport from 'passport';
 
 import {Feature} from './components/features';
+import {LDAP_STRATEGY_NAME} from './components/ldap';
 import {AUTHORIZATION_HEADER} from './constants/header';
 import {Permission} from './constants/permission';
 import {RouteCheck} from './constants/route';
@@ -13,6 +14,7 @@ import homeController from './controllers/home';
 import serviceAccounts from './controllers/service-accounts';
 import userManagement from './controllers/user-management';
 import users from './controllers/users';
+import type {PlatformAppConfig} from './types/nodekit';
 
 export type GetRoutesOptions = {
     beforeAuth: AppMiddleware[];
@@ -26,6 +28,13 @@ export type ExtendedAppRouteDescription<F = Feature> = AppRouteDescription & {
 
 // eslint-disable-next-line complexity
 export function getRoutes(_nodekit: NodeKit, options: GetRoutesOptions) {
+    const appConfig = _nodekit.config as PlatformAppConfig;
+    // При включённом LDAP сначала пробуем локальную стратегию (для служебного
+    // администратора), затем — LDAP. Passport перебирает стратегии по порядку.
+    const signinStrategies = appConfig.ldap?.enabled
+        ? ['local', LDAP_STRATEGY_NAME]
+        : ['local'];
+
     const makeRoute = (
         routeDescription: ExtendedAppRouteDescription,
     ): ExtendedAppRouteDescription => ({
@@ -70,10 +79,28 @@ export function getRoutes(_nodekit: NodeKit, options: GetRoutesOptions) {
         signin: {
             route: 'POST /signin',
             handler: auth.signinController,
-            authHandler: passport.authenticate('local', {
+            authHandler: passport.authenticate(signinStrategies, {
                 failureRedirect: '/signin-fail',
                 session: false,
             }),
+            write: true,
+        },
+        verifyTwoFactor: {
+            route: 'POST /signin/2fa',
+            handler: auth.verifyTwoFactorController,
+            authPolicy: AuthPolicy.disabled,
+            write: true,
+        },
+        beginTwoFactorSetup: {
+            route: 'POST /signin/2fa/setup',
+            handler: auth.beginTwoFactorSetupController,
+            authPolicy: AuthPolicy.disabled,
+            write: true,
+        },
+        confirmTwoFactorSetup: {
+            route: 'POST /signin/2fa/setup/confirm',
+            handler: auth.confirmTwoFactorSetupController,
+            authPolicy: AuthPolicy.disabled,
             write: true,
         },
         signup: makeRoute({
@@ -207,6 +234,26 @@ export function getRoutes(_nodekit: NodeKit, options: GetRoutesOptions) {
             private: true,
             authPolicy: AuthPolicy.disabled,
         }),
+        getUserTwoFactor: makeRoute({
+            route: 'GET /v1/management/users/:userId/2fa',
+            handler: userManagement.getUserTwoFactorStatusController,
+            apiHeaders: [AUTHORIZATION_HEADER],
+            permission: Permission.Manage,
+        }),
+        enableUserTwoFactor: makeRoute({
+            route: 'POST /v1/management/users/:userId/2fa/enable',
+            handler: userManagement.enableUserTwoFactorController,
+            write: true,
+            apiHeaders: [AUTHORIZATION_HEADER],
+            permission: Permission.Manage,
+        }),
+        disableUserTwoFactor: makeRoute({
+            route: 'POST /v1/management/users/:userId/2fa/disable',
+            handler: userManagement.disableUserTwoFactorController,
+            write: true,
+            apiHeaders: [AUTHORIZATION_HEADER],
+            permission: Permission.Manage,
+        }),
 
         createServiceAccount: makeRoute({
             route: 'POST /v1/management/service-accounts',
@@ -287,6 +334,27 @@ export function getRoutes(_nodekit: NodeKit, options: GetRoutesOptions) {
             write: true,
             apiHeaders: [AUTHORIZATION_HEADER],
             check: [RouteCheck.ManageLocalUsers],
+            userOnly: true,
+        }),
+
+        getMyTwoFactorStatus: makeRoute({
+            route: 'GET /v1/users/me/2fa',
+            handler: users.getTwoFactorStatusController,
+            apiHeaders: [AUTHORIZATION_HEADER],
+            userOnly: true,
+        }),
+        enableMyTwoFactor: makeRoute({
+            route: 'POST /v1/users/me/2fa/enable',
+            handler: users.enableTwoFactorController,
+            write: true,
+            apiHeaders: [AUTHORIZATION_HEADER],
+            userOnly: true,
+        }),
+        disableMyTwoFactor: makeRoute({
+            route: 'POST /v1/users/me/2fa/disable',
+            handler: users.disableTwoFactorController,
+            write: true,
+            apiHeaders: [AUTHORIZATION_HEADER],
             userOnly: true,
         }),
     } satisfies Record<string, ExtendedAppRouteDescription>;

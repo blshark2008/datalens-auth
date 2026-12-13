@@ -2,14 +2,18 @@ import {AppRouteHandler, Response} from '@gravity-ui/expresskit';
 
 import {ApiTag} from '../../components/api-docs';
 import {setAuthCookie} from '../../components/cookies';
+import {createTwoFactorToken} from '../../components/two-factor';
 import {z, zc} from '../../components/zod';
 import {CONTENT_TYPE_JSON} from '../../constants/content-type';
+import {PlatformPassportUser, isTwoFactorRequiredUser} from '../../types/user';
 import {
     ErrorResponseModel,
     SuccessResponseModel,
+    TwoFactorChallengeResponseModel,
     errorModel,
     setCookieHeaderSchema,
     successModel,
+    twoFactorChallengeModel,
 } from '../response-models';
 
 const requestSchema = {
@@ -22,13 +26,32 @@ const requestSchema = {
 export const makeAfterSuccessAuthController = (summary: string) => {
     const afterSuccessAuthController: AppRouteHandler = async (
         req,
-        res: Response<SuccessResponseModel | ErrorResponseModel>,
+        res: Response<SuccessResponseModel | ErrorResponseModel | TwoFactorChallengeResponseModel>,
     ) => {
         const registry = req.ctx.get('registry');
         const {signinSuccess} = registry.common.functions.get();
 
         if (!req.user) {
             res.status(500).send({message: 'No user'});
+            return;
+        }
+
+        const passportUser = req.user as unknown as PlatformPassportUser;
+
+        // Пароль верный, но требуется второй фактор: выдаём короткоживущий
+        // токен-челлендж вместо полноценной сессии.
+        if (isTwoFactorRequiredUser(passportUser)) {
+            const twoFactorToken = createTwoFactorToken(
+                {ctx: req.ctx},
+                {userId: passportUser.userId},
+            );
+
+            res.status(200).send(
+                twoFactorChallengeModel.format({
+                    twoFactorConfigured: passportUser.twoFactorConfigured,
+                    twoFactorToken,
+                }),
+            );
             return;
         }
 

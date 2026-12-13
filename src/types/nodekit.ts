@@ -4,6 +4,25 @@ import type {Registry} from '../registry';
 
 import type {PlatformCtxInfo, PlatformCtxSubject} from './ctx';
 
+export type AuthType = 'NATIVE' | 'LDAP';
+
+export interface LdapConfig {
+    enabled: boolean;
+    url?: string;
+    bindDN?: string;
+    bindCredentials?: string;
+    searchBase?: string;
+    searchFilter?: string;
+    searchAttributes?: string[];
+    tlsEnabled: boolean;
+    caCert?: string;
+    loginAttribute: string;
+    emailAttribute: string;
+    firstNameAttribute: string;
+    lastNameAttribute: string;
+    idAttribute: string;
+}
+
 export interface PlatformAppConfig {
     features: FeaturesConfig;
     dynamicFeaturesEndpoint?: string;
@@ -31,6 +50,12 @@ export interface PlatformAppConfig {
 
     manageLocalUsersDisabled: boolean;
     signupDisabled: boolean;
+
+    authType: AuthType;
+    ldap: LdapConfig;
+
+    twoFactorIssuer: string;
+    twoFactorEnabled: boolean;
 }
 
 export interface PlatformAppDynamicConfig {

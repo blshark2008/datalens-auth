@@ -18,6 +18,9 @@ export const UserModelColumn = {
     IdpType: 'idpType',
     Type: 'type',
     Name: 'name',
+    TwoFactorEnabled: 'twoFactorEnabled',
+    TwoFactorSecret: 'twoFactorSecret',
+    TwoFactorPendingSecret: 'twoFactorPendingSecret',
 } as const;
 
 type UserModelColumnValues = ValuesType<typeof UserModelColumn>;
@@ -46,4 +49,7 @@ export class UserModel extends Model implements Record<UserModelColumnValues, un
     idpType!: Nullable<string>;
     type!: string;
     name!: Nullable<string>;
+    twoFactorEnabled!: boolean;
+    twoFactorSecret!: Nullable<string>;
+    twoFactorPendingSecret!: Nullable<string>;
 }
