@@ -3,7 +3,7 @@ import type {Knex} from 'knex';
 /**
  * Добавляет поддержку двухфакторной аутентификации (TOTP) для пользователей.
  *
- * - two_factor_enabled — персональный переключатель пользователя, по умолчанию включён.
+ * - two_factor_enabled — персональный переключатель пользователя, по умолчанию выключен.
  * - two_factor_secret — активный (подтверждённый) TOTP-секрет. Пока он не задан,
  *   второй фактор при входе не запрашивается, чтобы не заблокировать пользователя.
  * - two_factor_pending_secret — секрет, сгенерированный на этапе настройки и
@@ -12,7 +12,7 @@ import type {Knex} from 'knex';
 export async function up(knex: Knex): Promise<void> {
     return knex.raw(`
         ALTER TABLE auth_users
-            ADD COLUMN two_factor_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            ADD COLUMN two_factor_enabled BOOLEAN NOT NULL DEFAULT FALSE,
             ADD COLUMN two_factor_secret TEXT,
             ADD COLUMN two_factor_pending_secret TEXT;
     `);
