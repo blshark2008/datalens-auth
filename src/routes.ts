@@ -14,7 +14,6 @@ import homeController from './controllers/home';
 import serviceAccounts from './controllers/service-accounts';
 import userManagement from './controllers/user-management';
 import users from './controllers/users';
-import type {PlatformAppConfig} from './types/nodekit';
 
 export type GetRoutesOptions = {
     beforeAuth: AppMiddleware[];
@@ -28,12 +27,11 @@ export type ExtendedAppRouteDescription<F = Feature> = AppRouteDescription & {
 
 // eslint-disable-next-line complexity
 export function getRoutes(_nodekit: NodeKit, options: GetRoutesOptions) {
-    const appConfig = _nodekit.config as PlatformAppConfig;
-    // При включённом LDAP сначала пробуем локальную стратегию (для служебного
-    // администратора), затем — LDAP. Passport перебирает стратегии по порядку.
-    const signinStrategies = appConfig.ldap?.enabled
-        ? ['local', LDAP_STRATEGY_NAME]
-        : ['local'];
+    // Сначала пробуем локальную стратегию (для служебного администратора), затем — LDAP.
+    // LDAP-стратегия зарегистрирована всегда, а её включение/выключение и параметры
+    // читаются из БД на каждый запрос входа (см. components/ldap.ts).
+    // Passport перебирает стратегии по порядку.
+    const signinStrategies = ['local', LDAP_STRATEGY_NAME];
 
     const makeRoute = (
         routeDescription: ExtendedAppRouteDescription,

@@ -114,7 +114,8 @@ export const initPassport = (config: PlatformAppConfig) => {
         ),
     );
 
-    if (config.ldap.enabled) {
-        passport.use(LDAP_STRATEGY_NAME, makeLdapStrategy(config.ldap));
-    }
+    // LDAP-стратегия регистрируется всегда. Включение/выключение AD-авторизации и
+    // параметры подключения читаются из БД на каждый запрос входа (см. components/ldap.ts),
+    // поэтому их можно менять через настройки администратора без перезапуска сервиса.
+    passport.use(LDAP_STRATEGY_NAME, makeLdapStrategy());
 };

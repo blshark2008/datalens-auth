@@ -3,6 +3,7 @@ import LdapStrategy from 'passport-ldapauth';
 import requestIp from 'request-ip';
 
 import {USER_AGENT_HEADER} from '../constants/header';
+import {getEffectiveLdapConfig} from '../services/settings/ad-settings';
 import {ldapSignin, type LdapUserProfile} from '../services/auth/ldap-signin';
 import type {LdapConfig} from '../types/nodekit';
 import type {PlatformAuthorizedUser} from '../types/user';
@@ -12,6 +13,16 @@ export const LDAP_STRATEGY_NAME = 'ldapauth';
 type LdapEntry = Record<string, unknown> & {dn?: string};
 
 type LdapVerifyCallback = (error: unknown, user?: PlatformAuthorizedUser | false) => void;
+
+type LdapOptionsCallback = (
+    error: unknown,
+    configuration?: Record<string, unknown>,
+) => void;
+
+// Конфиг LDAP, использованный для текущего запроса. Складывается в req во время
+// получения опций стратегии, чтобы verify-колбэк мог разобрать запись LDAP с теми
+// же настройками (имена атрибутов и т.п.).
+const LDAP_CONFIG_KEY = '__adLdapConfig';
 
 const getFirstValue = (entry: LdapEntry, attribute: string): string | undefined => {
     const value = entry[attribute];
@@ -26,7 +37,7 @@ const getFirstValue = (entry: LdapEntry, attribute: string): string | undefined 
 
 /**
  * Преобразует запись LDAP в профиль пользователя платформы.
- * Имена атрибутов настраиваются через AUTH_LDAP_*_ATTRIBUTE.
+ * Имена атрибутов настраиваются в настройках AD/LDAP.
  */
 export const mapLdapEntryToProfile = (entry: LdapEntry, config: LdapConfig): LdapUserProfile => {
     const login = getFirstValue(entry, config.loginAttribute) ?? getFirstValue(entry, 'uid');
@@ -41,13 +52,21 @@ export const mapLdapEntryToProfile = (entry: LdapEntry, config: LdapConfig): Lda
     };
 };
 
-export const makeLdapStrategy = (config: LdapConfig) => {
+/**
+ * Создаёт LDAP-стратегию, которая читает настройки из БД на каждый запрос входа.
+ * Благодаря этому администратор может включать/выключать AD-авторизацию и менять
+ * параметры подключения (в т.ч. LDAPS) без перезапуска сервиса.
+ *
+ * Если AD-авторизация выключена, стратегия завершает аутентификацию неуспехом.
+ */
+export const makeLdapStrategy = () => {
     const verify = async (
         req: Request,
         user: LdapEntry,
         done: LdapVerifyCallback,
     ): Promise<void> => {
         try {
+            const config = (req as unknown as Record<string, LdapConfig>)[LDAP_CONFIG_KEY];
             const profile = mapLdapEntryToProfile(user, config);
 
             if (!profile.login) {
@@ -70,23 +89,40 @@ export const makeLdapStrategy = (config: LdapConfig) => {
         }
     };
 
-    return new LdapStrategy(
-        {
-            server: {
-                url: config.url,
-                bindDN: config.bindDN,
-                bindCredentials: config.bindCredentials,
-                searchBase: config.searchBase,
-                searchFilter: config.searchFilter,
-                searchAttributes: config.searchAttributes,
-                tlsOptions: config.tlsEnabled
-                    ? {ca: config.caCert ? [config.caCert] : undefined}
-                    : undefined,
-            } as any,
-            usernameField: 'login',
-            passwordField: 'password',
-            passReqToCallback: true,
-        },
-        verify as any,
-    );
+    const getOptions = (req: Request, callback: LdapOptionsCallback): void => {
+        getEffectiveLdapConfig({ctx: req.ctx})
+            .then((config) => {
+                if (!config.enabled || !config.url) {
+                    // AD-авторизация выключена — стратегия завершает вход неуспехом,
+                    // чтобы passport перешёл к следующей стратегии / вернул ошибку.
+                    callback(new Error('LDAP authentication is disabled'));
+                    return;
+                }
+
+                (req as unknown as Record<string, LdapConfig>)[LDAP_CONFIG_KEY] = config;
+
+                callback(null, {
+                    server: {
+                        url: config.url,
+                        bindDN: config.bindDN,
+                        bindCredentials: config.bindCredentials,
+                        searchBase: config.searchBase,
+                        searchFilter: config.searchFilter,
+                        searchAttributes: config.searchAttributes,
+                        tlsOptions: config.tlsEnabled
+                            ? {ca: config.caCert ? [config.caCert] : undefined}
+                            : undefined,
+                    },
+                    usernameField: 'login',
+                    passwordField: 'password',
+                    passReqToCallback: true,
+                });
+            })
+            .catch((err) => {
+                req.ctx.logError('AUTH_ERROR', err);
+                callback(err);
+            });
+    };
+
+    return new LdapStrategy(getOptions as any, verify as any);
 };
